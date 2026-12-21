@@ -3,3 +3,7 @@ data/
 TestResults/
 bin/
 obj/
+.*env*
+!.env.example
+appsettings*.json
+!appsettings.Example.json
