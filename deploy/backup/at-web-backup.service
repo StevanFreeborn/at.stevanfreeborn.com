@@ -1,0 +1,8 @@
+[Unit]
+Description=Back up the at.stevanfreeborn.com archive
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/home/stevan/at.stevanfreeborn.com/backup/at-web-backup.sh
