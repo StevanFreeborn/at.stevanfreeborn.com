@@ -28,16 +28,17 @@ jobs:
       - name: Install Native AOT dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang zlib1g-dev
+          sudo apt-get install -y clang lld gcc-aarch64-linux-gnu zlib1g-dev
       - name: Login to Docker Hub
         uses: docker/login-action@v4
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
       - name: Publish container image
-        run: dotnet publish src/At.Web/At.Web.csproj -c Release -p:PublishProfile=DefaultContainer -p:ContainerImageTags="${{ steps.version.outputs.version }}%3Blatest"
+        run: dotnet publish src/At.Web/At.Web.csproj -c Release -p:PublishProfile=DefaultContainer -p:LinkerFlavor=lld -p:ObjCopyName=aarch64-linux-gnu-objcopy -p:ContainerImageTag=${{ steps.version.outputs.version }}
       - name: Push image
         run: |
+          docker tag stevanfreeborn/at.stevanfreeborn.com:${{ steps.version.outputs.version }} stevanfreeborn/at.stevanfreeborn.com:latest
           docker push stevanfreeborn/at.stevanfreeborn.com:${{ steps.version.outputs.version }}
           docker push stevanfreeborn/at.stevanfreeborn.com:latest
   deploy:
