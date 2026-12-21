@@ -4,6 +4,11 @@ on:
   push:
     branches:
       - main
+
+env:
+  # The minimal runner image has no libicu; the .NET CLI needs invariant mode.
+  DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: "1"
+
 jobs:
   build:
     name: Build and push image
