@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1"
+    />
+    <meta
+      name="color-scheme"
+      content="light dark"
+    />
+    <meta
+      name="description"
+      content="A live window into Stevan Freeborn's corner of the AT Protocol atmosphere."
+    />
+    <title>at.stevanfreeborn.com - a live window into the atmosphere</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2322272e'/%3E%3Ctext x='32' y='45' font-family='ui-monospace, monospace' font-size='38' fill='%23b39cd0' text-anchor='middle'%3E%40%3C/text%3E%3C/svg%3E"
+    />
+    <link
+      rel="stylesheet"
+      href="styles.css"
+    />
+    <script
+      src="app.js"
+      defer
+    ></script>
+  </head>
+  <body>
+    <div class="page">
+      <header class="masthead">
+        <div>
+          <h1 class="wordmark"><span class="wordmark__at">at.</span>stevanfreeborn.com</h1>
+          <p class="tagline">a live window into my corner of the atmosphere</p>
+        </div>
+        <div
+          class="status"
+          id="status"
+          data-state="connecting"
+          role="status"
+        >
+          <span
+            class="status__dot"
+            aria-hidden="true"
+          ></span>
+          <span id="status-text">connecting…</span>
+        </div>
+      </header>
+
+      <div class="identity">
+        <img
+          class="identity__avatar"
+          id="avatar"
+          src="https://github.com/StevanFreeborn.png"
+          alt="Stevan Freeborn"
+        />
+        <a
+          class="identity__handle"
+          href="https://bsky.app/profile/stevanfreeborn.com"
+          target="_blank"
+          rel="noreferrer noopener"
+          >@stevanfreeborn.com</a
+        >
+        <span class="identity__stats"
+          ><span id="stat-followers">–</span> followers · <span id="stat-posts">–</span> posts</span
+        >
+      </div>
+
+      <main>
+        <section
+          class="stream"
+          aria-label="Live activity"
+        >
+          <div class="stream-head">
+            <h2 class="section-heading">the stream</h2>
+            <p
+              class="stream-counts"
+              aria-label="Session counters"
+            >
+              <span><strong id="count-events">0</strong> events</span>
+              <span><strong id="count-posts">0</strong> posts</span>
+              <span><strong id="count-documents">0</strong> entries</span>
+            </p>
+          </div>
+
+          <div
+            class="error"
+            id="error"
+            role="alert"
+            hidden
+          >
+            <p id="error-text">Something went wrong.</p>
+            <button
+              type="button"
+              id="retry"
+            >
+              retry
+            </button>
+          </div>
+
+          <p
+            class="empty"
+            id="empty"
+          >
+            waiting for the next thing…
+          </p>
+          <ol
+            class="feed"
+            id="feed"
+          ></ol>
+          <noscript><p class="empty">This page needs JavaScript to listen to the atmosphere.</p></noscript>
+        </section>
+      </main>
+
+      <footer class="site-footer">
+        <a
+          href="https://github.com/bluesky-social/jetstream"
+          target="_blank"
+          rel="noreferrer noopener"
+          >jetstream</a
+        >
+        <span aria-hidden="true">·</span>
+        <a
+          href="https://pds.freeborn.cloud"
+          target="_blank"
+          rel="noreferrer noopener"
+          >pds</a
+        >
+        <span aria-hidden="true">·</span>
+        <a
+          href="https://bsky.app/profile/stevanfreeborn.com"
+          target="_blank"
+          rel="noreferrer noopener"
+          >bluesky</a
+        >
+        <span aria-hidden="true">·</span>
+        <a
+          href="https://blog.stevanfreeborn.com"
+          target="_blank"
+          rel="noreferrer noopener"
+          >journal</a
+        >
+        <span
+          class="footer-did"
+          id="did"
+          >resolving…</span
+        >
+      </footer>
+    </div>
+  </body>
+</html>
