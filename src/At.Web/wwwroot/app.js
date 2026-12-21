@@ -156,6 +156,60 @@
     return handleCache.get(did);
   }
 
+  const repoCache = new Map();
+
+  async function resolveRepository(did) {
+    if (!repoCache.has(did)) {
+      repoCache.set(
+        did,
+        (async () => {
+          try {
+            const didResponse = await fetch(`https://plc.directory/${did}`, {
+              headers: { accept: "application/json" },
+            });
+
+            if (!didResponse.ok) {
+              return null;
+            }
+
+            const didDocument = await didResponse.json();
+            const service = (didDocument.service ?? []).find(
+              (entry) => typeof entry.id === "string" && entry.id.endsWith("#atproto_pds"),
+            );
+            const endpoint = service?.serviceEndpoint;
+
+            if (!endpoint) {
+              return null;
+            }
+
+            const recordResponse = await fetch(
+              `${endpoint}/xrpc/com.atproto.repo.getRecord?repo=${encodeURIComponent(did)}&collection=org.tangled.repo.manifest&rkey=self`,
+              { headers: { accept: "application/json" } },
+            );
+
+            if (!recordResponse.ok) {
+              return null;
+            }
+
+            const data = await recordResponse.json();
+            const manifest = data.value;
+            const name = manifest?.declaration?.name;
+
+            if (!name) {
+              return null;
+            }
+
+            return { name, description: manifest.description ?? null };
+          } catch {
+            return null;
+          }
+        })(),
+      );
+    }
+
+    return repoCache.get(did);
+  }
+
   async function resolveHandle(handle) {
     const url = `${CONFIG.appViewUrl}/xrpc/com.atproto.identity.resolveHandle?handle=${encodeURIComponent(handle)}`;
     const response = await fetch(url, { headers: { accept: "application/json" } });
@@ -351,6 +405,10 @@
     return typeof value === "string" && /^https?:\/\//i.test(value) ? value : null;
   }
 
+  function tangledUrl(name) {
+    return `https://tangled.org/@${state.handle}/${encodeURIComponent(name)}`;
+  }
+
   function linkFor(record, rkey, meta) {
     if (meta.type === "post" && rkey) {
       return `https://bsky.app/profile/${state.handle}/post/${rkey}`;
@@ -385,7 +443,7 @@
     }
 
     if (meta.type === "repository" && record?.name) {
-      return `https://tangled.org/@${state.handle}/${encodeURIComponent(record.name)}`;
+      return tangledUrl(record.name);
     }
 
     if (meta.type === "card") {
@@ -490,6 +548,35 @@
 
         if (text.tagName === "A") {
           text.href = `https://bsky.app/profile/${handle}`;
+        }
+      });
+    }
+
+    if (meta.type === "repository" && !record?.name && record?.repo) {
+      resolveRepository(record.repo).then((repo) => {
+        if (!repo) {
+          return;
+        }
+
+        const body = item.querySelector(".event__body");
+
+        if (!body) {
+          return;
+        }
+
+        const link = document.createElement("a");
+        link.className = "event__text";
+        link.href = tangledUrl(repo.name);
+        link.target = "_blank";
+        link.rel = "noreferrer noopener";
+        link.textContent = [repo.name, repo.description].filter(Boolean).join(": ");
+
+        const existing = body.querySelector(".event__text");
+
+        if (existing) {
+          existing.replaceWith(link);
+        } else {
+          body.append(link);
         }
       });
     }
