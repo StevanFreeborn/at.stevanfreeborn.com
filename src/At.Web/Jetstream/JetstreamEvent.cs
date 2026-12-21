@@ -47,7 +47,7 @@ internal sealed record JetstreamEvent
       }
 
       if (
-        !root.TryGetProperty("kind", out var kindElement) || 
+        !root.TryGetProperty("kind", out var kindElement) ||
         kindElement.ValueKind != JsonValueKind.String
       )
       {
@@ -65,7 +65,7 @@ internal sealed record JetstreamEvent
       if (kind is "commit")
       {
         if (
-          !root.TryGetProperty("commit", out var commit) || 
+          !root.TryGetProperty("commit", out var commit) ||
           commit.ValueKind != JsonValueKind.Object
         )
         {

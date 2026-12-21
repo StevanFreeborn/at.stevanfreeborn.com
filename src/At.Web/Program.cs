@@ -105,8 +105,8 @@ app.UseStaticFiles(
         headers.CacheControl = "no-cache";
       }
       else if (
-        name.EndsWith(".js", StringComparison.OrdinalIgnoreCase) || 
-        name.EndsWith(".css", StringComparison.OrdinalIgnoreCase) || 
+        name.EndsWith(".js", StringComparison.OrdinalIgnoreCase) ||
+        name.EndsWith(".css", StringComparison.OrdinalIgnoreCase) ||
         name.EndsWith(".woff2", StringComparison.OrdinalIgnoreCase)
       )
       {
