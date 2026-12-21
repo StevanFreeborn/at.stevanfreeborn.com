@@ -1,3 +1,6 @@
 node_modules/
 fonts/
 package-lock.json
+**/obj/
+**/bin/
+TestResults/

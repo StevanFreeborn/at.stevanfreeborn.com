@@ -4,7 +4,7 @@ import globals from "globals";
 
 export default [
   {
-    ignores: ["node_modules/**"],
+    ignores: ["node_modules/**", "**/obj/**", "**/bin/**", "TestResults/**"],
   },
   js.configs.recommended,
   {
