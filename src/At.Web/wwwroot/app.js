@@ -10,6 +10,19 @@
     maxEvents: 60,
   };
 
+  const APP_NAMES = {
+    "app.bsky": "bluesky",
+    "at.atproto": "atproto",
+    "com.germnetwork": "germ",
+    "dev.npmx": "npmx",
+    "io.atcr": "sailor",
+    "org.tangled": "tangled",
+    "place.stream": "streamplace",
+    "sh.tangled": "tangled",
+    "site.standard": "standard",
+    "social.colibri": "colibri",
+  };
+
   const FALLBACK_AVATAR = "https://github.com/StevanFreeborn.png";
 
   const $ = (id) => document.getElementById(id);
@@ -237,8 +250,21 @@
         return { type: "like", label: "like" };
       case "app.bsky.feed.repost":
         return { type: "repost", label: "repost" };
+      case "place.stream.livestream":
+        return { type: "livestream", label: "livestream" };
+      case "sh.tangled.repo":
+      case "org.tangled.repo.declaration":
+        return { type: "repository", label: "repository" };
+      case "app.bsky.actor.link":
+        return { type: "link", label: "link" };
+      case "app.bsky.feed.threadgate":
+      case "org.tangled.key.sshKey":
+      case "place.stream.chat.message":
+      case "place.stream.key":
+      case "sh.tangled.publicKey":
+        return null;
       default:
-        return { type: "other", label: collection.split(".").pop() ?? "record" };
+        return { type: "other", label: `${appName(collection)} ${collection.split(".").pop() ?? "record"}` };
     }
   }
 
@@ -264,8 +290,14 @@
         const target = parseAtUri(record.subject?.uri);
         return target ? `reposted ${targetLabel(target.collection)}` : null;
       }
+      case "livestream":
+        return record.title || null;
+      case "repository":
+        return [record.name, record.description].filter(Boolean).join(": ") || null;
+      case "link":
+        return [record.title, record.url].filter(Boolean).join(" → ") || null;
       default:
-        return null;
+        return record.text || record.title || record.name || record.description || record.url || null;
     }
   }
 
@@ -287,6 +319,15 @@
       default:
         return "a record";
     }
+  }
+
+  function appName(collection) {
+    const namespace = collection.split(".").slice(0, 2).join(".");
+    return APP_NAMES[namespace] ?? namespace;
+  }
+
+  function httpUrl(value) {
+    return typeof value === "string" && /^https?:\/\//i.test(value) ? value : null;
   }
 
   function linkFor(record, rkey, meta) {
@@ -322,7 +363,7 @@
       return `https://bsky.app/profile/${state.handle}`;
     }
 
-    return null;
+    return httpUrl(record?.url);
   }
 
   function appendEvent({ meta, operation, timeMs, text, href, source }) {
@@ -507,7 +548,9 @@
       const { collection, operation, rkey, record } = event.commit;
       const meta = describe(collection);
 
-      renderRecord({ meta, operation, record, rkey, timeMs, source });
+      if (meta) {
+        renderRecord({ meta, operation, record, rkey, timeMs, source });
+      }
 
       if (source === "live") {
         count(collection);
