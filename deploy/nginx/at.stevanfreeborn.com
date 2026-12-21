@@ -15,4 +15,12 @@ server {
     location / {
         try_files $uri $uri/ =404;
     }
+
+    location = /index.html {
+        expires -1;
+    }
+
+    location ~* \.(?:js|css|woff2)$ {
+        expires 5m;
+    }
 }
