@@ -16,6 +16,7 @@
     "com.germnetwork": "germ",
     "dev.npmx": "npmx",
     "io.atcr": "sailor",
+    "network.cosmik": "cosmik",
     "org.tangled": "tangled",
     "place.stream": "streamplace",
     "sh.tangled": "tangled",
@@ -257,6 +258,16 @@
         return { type: "repository", label: "repository" };
       case "app.bsky.actor.link":
         return { type: "link", label: "link" };
+      case "network.cosmik.card":
+        return { type: "card", label: "card" };
+      case "network.cosmik.collection":
+        return { type: "collection", label: "collection" };
+      case "network.cosmik.collectionLink":
+        return { type: "collection-link", label: "collection link" };
+      case "network.cosmik.connection":
+        return { type: "connection", label: "connection" };
+      case "network.cosmik.follow":
+        return { type: "follow", label: "follow" };
       case "app.bsky.feed.threadgate":
       case "org.tangled.key.sshKey":
       case "place.stream.chat.message":
@@ -293,9 +304,19 @@
       case "livestream":
         return record.title || null;
       case "repository":
-        return [record.name, record.description].filter(Boolean).join(": ") || null;
+        return (
+          [record.name, record.description].filter(Boolean).join(": ") || (record.repo ? shortenDid(record.repo) : null)
+        );
       case "link":
         return [record.title, record.url].filter(Boolean).join(" → ") || null;
+      case "card":
+        return record.content?.metadata?.title || record.content?.url || null;
+      case "collection":
+        return record.name || null;
+      case "collection-link":
+        return "added a card to a collection";
+      case "connection":
+        return [record.source, record.target].filter(Boolean).join(" → ") || null;
       default:
         return record.text || record.title || record.name || record.description || record.url || null;
     }
@@ -361,6 +382,18 @@
 
     if (meta.type === "profile") {
       return `https://bsky.app/profile/${state.handle}`;
+    }
+
+    if (meta.type === "repository" && record?.name) {
+      return `https://tangled.org/@${state.handle}/${encodeURIComponent(record.name)}`;
+    }
+
+    if (meta.type === "card") {
+      return httpUrl(record?.content?.url);
+    }
+
+    if (meta.type === "connection") {
+      return httpUrl(record?.source);
     }
 
     return httpUrl(record?.url);
