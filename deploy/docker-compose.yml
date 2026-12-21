@@ -1,0 +1,19 @@
+services:
+  web:
+    image: stevanfreeborn/at.stevanfreeborn.com:${TAG:?set TAG in .env}
+    restart: always
+    ports:
+      - "127.0.0.1:5201:8080"
+    volumes:
+      - ./data:/data
+    environment:
+      Archive__DatabasePath: /data/archive.db
+      Archive__MaxApiLimit: "200"
+      Archive__JetstreamEnabled: "true"
+      AtProto__Handle: stevanfreeborn.com
+      AtProto__JetstreamUrl: wss://jetstream2.us-east.bsky.network/subscribe
+      AtProto__AppViewUrl: https://public.api.bsky.app
+      RateLimiting__ApiPermitLimit: "120"
+      RateLimiting__ApiWindowSeconds: "60"
+      RateLimiting__StreamPermitLimit: "5"
+      RateLimiting__StreamQueueLimit: "0"

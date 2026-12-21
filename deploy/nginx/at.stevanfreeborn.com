@@ -9,18 +9,14 @@ server {
     listen [::]:80;
     server_name at.stevanfreeborn.com;
 
-    root /var/www/at.stevanfreeborn.com;
-    index index.html;
-
     location / {
-        try_files $uri $uri/ =404;
-    }
-
-    location = /index.html {
-        expires -1;
-    }
-
-    location ~* \.(?:js|css|woff2)$ {
-        expires 5m;
+        proxy_pass http://127.0.0.1:5201;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        # Cloudflare is the only ingress. Hand the real client address to the app
+        # so forwarded headers and rate-limit partitions use the visitor's IP.
+        proxy_set_header X-Real-IP $http_cf_connecting_ip;
+        proxy_set_header X-Forwarded-For $http_cf_connecting_ip;
+        proxy_set_header X-Forwarded-Proto $scheme;
     }
 }

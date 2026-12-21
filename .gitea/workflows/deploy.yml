@@ -5,25 +5,79 @@ on:
     branches:
       - main
 jobs:
-  deploy:
-    name: Deploy static files
+  test:
+    name: Run tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
-      - name: Create destination directory
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 11.0.x
+      - name: Test
+        run: dotnet test
+  build:
+    name: Build and push image
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Create version tag
+        id: version
+        run: echo "version=$(date +%Y.%m.%d.%H%M%S)" >> $GITHUB_OUTPUT
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 11.0.x
+      - name: Install Native AOT dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang zlib1g-dev
+      - name: Login to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Publish container image
+        run: dotnet publish src/At.Web/At.Web.csproj -c Release -p:PublishProfile=DefaultContainer -p:ContainerImageTags="${{ steps.version.outputs.version }};latest"
+      - name: Push image
+        run: |
+          docker push stevanfreeborn/at.stevanfreeborn.com:${{ steps.version.outputs.version }}
+          docker push stevanfreeborn/at.stevanfreeborn.com:latest
+  deploy:
+    name: Deploy to bit_bastion
+    runs-on: ubuntu-latest
+    needs: [test, build]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Ensure deploy directory exists
         uses: appleboy/ssh-action@master
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USERNAME }}
           key: ${{ secrets.SSH_KEY }}
-          script: mkdir -p /var/www/at.stevanfreeborn.com
-      - name: Copy static files
+          script: mkdir -p /home/stevan/at.stevanfreeborn.com
+      - name: Copy compose file
         uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USERNAME }}
           key: ${{ secrets.SSH_KEY }}
-          source: "index.html,app.js,styles.css,fonts"
-          target: /var/www/at.stevanfreeborn.com
-          overwrite: true
+          source: "deploy/docker-compose.yml"
+          target: /home/stevan/at.stevanfreeborn.com
+          strip_components: 1
+      - name: Restart service
+        uses: appleboy/ssh-action@master
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USERNAME }}
+          key: ${{ secrets.SSH_KEY }}
+          script: |
+            cd /home/stevan/at.stevanfreeborn.com
+            echo "TAG=${{ needs.build.outputs.version }}" > .env
+            docker compose pull
+            docker compose up -d
