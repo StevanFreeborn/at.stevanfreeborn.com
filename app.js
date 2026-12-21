@@ -62,9 +62,9 @@
   }
 
   function shortenDid(did) {
-    const [method, id] = did.split(":");
+    const [, method, id] = did.split(":");
 
-    if (!id) {
+    if (!method || !id) {
       return did;
     }
 
@@ -115,6 +115,33 @@
 
   function hideError() {
     dom.error.hidden = true;
+  }
+
+  const handleCache = new Map();
+
+  async function resolveSubjectHandle(did) {
+    if (!handleCache.has(did)) {
+      handleCache.set(
+        did,
+        (async () => {
+          try {
+            const url = `${CONFIG.appViewUrl}/xrpc/app.bsky.actor.getProfile?actor=${encodeURIComponent(did)}`;
+            const response = await fetch(url, { headers: { accept: "application/json" } });
+
+            if (!response.ok) {
+              return null;
+            }
+
+            const profile = await response.json();
+            return profile.handle ?? null;
+          } catch {
+            return null;
+          }
+        })(),
+      );
+    }
+
+    return handleCache.get(did);
   }
 
   async function resolveHandle(handle) {
@@ -271,7 +298,7 @@
 
   function linkFor(record, rkey, meta) {
     if (meta.type === "post" && rkey) {
-      return `https://bsky.app/profile/${encodeURIComponent(state.handle)}/post/${encodeURIComponent(rkey)}`;
+      return `https://bsky.app/profile/${state.handle}/post/${rkey}`;
     }
 
     if (meta.type === "document" && record) {
@@ -288,18 +315,18 @@
       const target = parseAtUri(record?.subject?.uri);
 
       if (target?.collection === "app.bsky.feed.post") {
-        return `https://bsky.app/profile/${encodeURIComponent(target.repo)}/post/${encodeURIComponent(target.rkey)}`;
+        return `https://bsky.app/profile/${target.repo}/post/${target.rkey}`;
       }
 
       return null;
     }
 
     if (meta.type === "follow" && record?.subject) {
-      return `https://bsky.app/profile/${encodeURIComponent(record.subject)}`;
+      return `https://bsky.app/profile/${record.subject}`;
     }
 
     if (meta.type === "profile") {
-      return `https://bsky.app/profile/${encodeURIComponent(state.handle)}`;
+      return `https://bsky.app/profile/${state.handle}`;
     }
 
     return null;
@@ -363,13 +390,15 @@
     trimFeed();
 
     dom.empty.hidden = true;
+
+    return item;
   }
 
   function renderRecord({ meta, operation, record, rkey, timeMs, source }) {
     const summary = summarize(record, meta);
     const href = operation === "delete" ? null : linkFor(record, rkey, meta);
 
-    appendEvent({
+    const item = appendEvent({
       meta,
       operation,
       timeMs,
@@ -377,6 +406,26 @@
       href,
       source,
     });
+
+    if (meta.type === "follow" && record?.subject) {
+      resolveSubjectHandle(record.subject).then((handle) => {
+        if (!handle) {
+          return;
+        }
+
+        const text = item.querySelector(".event__text");
+
+        if (!text) {
+          return;
+        }
+
+        text.textContent = `followed @${handle}`;
+
+        if (text.tagName === "A") {
+          text.href = `https://bsky.app/profile/${handle}`;
+        }
+      });
+    }
   }
 
   function renderSystem(label, text, timeMs) {
