@@ -4,6 +4,7 @@
   const CONFIG = {
     handle: "stevanfreeborn.com",
     appViewUrl: "https://public.api.bsky.app",
+    pdsUrl: "https://pds.freeborn.cloud",
     streamUrl: "/api/stream",
     archiveUrl: "",
     archiveLimit: 50,
@@ -519,7 +520,7 @@
     return item;
   }
 
-  function renderRecord({ meta, operation, record, rkey, timeMs, source }) {
+  function renderRecord({ did, meta, operation, record, rkey, timeMs, source }) {
     const summary = summarize(record, meta);
     const href = operation === "delete" ? null : linkFor(record, rkey, meta);
 
@@ -579,6 +580,104 @@
           body.append(link);
         }
       });
+    }
+
+    if (meta.type === "post" && record?.embed) {
+      renderPostMedia(item, record.embed, did);
+    }
+  }
+
+  function blobUrl(did, blob) {
+    const cid = blob?.ref?.$link;
+
+    if (!did || !cid) {
+      return null;
+    }
+
+    return `${CONFIG.pdsUrl}/xrpc/com.atproto.sync.getBlob?did=${encodeURIComponent(did)}&cid=${encodeURIComponent(cid)}`;
+  }
+
+  function renderPostMedia(item, embed, did) {
+    if (embed?.$type === "app.bsky.embed.recordWithMedia") {
+      renderPostMedia(item, embed.media, did);
+      return;
+    }
+
+    const body = item.querySelector(".event__body");
+
+    if (!body) {
+      return;
+    }
+
+    const media = document.createElement("div");
+    media.className = "event__media";
+
+    if (embed?.$type === "app.bsky.embed.images") {
+      const images = embed.images ?? [];
+
+      if (images.length > 1) {
+        media.classList.add("event__media--multiple");
+      }
+
+      for (const image of images) {
+        const src = blobUrl(did, image.image);
+
+        if (!src) {
+          continue;
+        }
+
+        const img = document.createElement("img");
+        img.src = src;
+        img.alt = image.alt ?? "";
+        img.loading = "lazy";
+        img.decoding = "async";
+        media.append(img);
+      }
+    } else if (embed?.$type === "app.bsky.embed.video") {
+      const src = blobUrl(did, embed.video);
+
+      if (!src) {
+        return;
+      }
+
+      const video = document.createElement("video");
+      video.src = src;
+      video.controls = true;
+      video.preload = "metadata";
+      video.setAttribute("aria-label", embed.alt ?? "Attached video");
+      media.append(video);
+    } else if (embed?.$type === "app.bsky.embed.external") {
+      const external = embed.external;
+      const src = blobUrl(did, external?.thumb);
+
+      if (!src) {
+        return;
+      }
+
+      const img = document.createElement("img");
+      img.src = src;
+      img.alt = external?.title ?? "";
+      img.loading = "lazy";
+      img.decoding = "async";
+
+      const href = httpUrl(external?.uri);
+
+      if (href) {
+        const link = document.createElement("a");
+        link.href = href;
+        link.target = "_blank";
+        link.rel = "noreferrer noopener";
+        link.append(img);
+        media.append(link);
+      } else {
+        media.append(img);
+      }
+    } else {
+      return;
+    }
+
+    if (media.childElementCount > 0) {
+      body.append(media);
     }
   }
 
@@ -669,7 +768,7 @@
       const meta = describe(collection);
 
       if (meta) {
-        renderRecord({ meta, operation, record, rkey, timeMs, source });
+        renderRecord({ did: event.did, meta, operation, record, rkey, timeMs, source });
       }
 
       if (source === "live") {

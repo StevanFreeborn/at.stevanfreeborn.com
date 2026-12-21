@@ -356,6 +356,33 @@ a.event__text:hover {
   text-underline-offset: 0.1875rem;
 }
 
+.event__media {
+  display: grid;
+  gap: 0.25rem;
+  max-width: 26rem;
+  margin-top: 0.5rem;
+}
+
+.event__media--multiple {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.event__media img,
+.event__media video {
+  display: block;
+  width: 100%;
+  max-height: 22rem;
+  object-fit: contain;
+  background: var(--color-background-soft);
+  border: 0.0625rem solid var(--color-border);
+  border-radius: 0.25rem;
+}
+
+.event__media--multiple img {
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+
 .site-footer {
   margin-top: auto;
   padding-top: 1rem;
