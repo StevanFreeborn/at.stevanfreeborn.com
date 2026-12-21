@@ -3,11 +3,10 @@
 
   const CONFIG = {
     handle: "stevanfreeborn.com",
-    pdsUrl: "https://pds.freeborn.cloud",
     appViewUrl: "https://public.api.bsky.app",
-    jetstreamUrl: "wss://jetstream2.us-east.bsky.network/subscribe",
-    preloadCollections: ["app.bsky.feed.post", "site.standard.document"],
-    preloadLimit: 3,
+    streamUrl: "/api/stream",
+    archiveUrl: "",
+    archiveLimit: 50,
     maxEvents: 60,
   };
 
@@ -36,11 +35,10 @@
     did: null,
     handle: CONFIG.handle.toLowerCase(),
     cursor: null,
-    socket: null,
-    reconnectDelay: 1_000,
-    reconnectTimer: null,
-    reconnectAttempts: 0,
+    stream: null,
     counts: { events: 0, posts: 0, documents: 0 },
+    seen: new Set(),
+    seenOrder: [],
   };
 
   const numberFormat = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
@@ -184,47 +182,42 @@
     }
   }
 
-  async function preload() {
-    dom.feed.querySelectorAll(".event--recent").forEach((node) => node.remove());
-
-    const requests = CONFIG.preloadCollections.map(async (collection) => {
-      const url = `${CONFIG.pdsUrl}/xrpc/com.atproto.repo.listRecords?repo=${encodeURIComponent(state.did)}&collection=${encodeURIComponent(collection)}&limit=${CONFIG.preloadLimit}`;
-      const response = await fetch(url, { headers: { accept: "application/json" } });
+  async function loadArchive() {
+    try {
+      const response = await fetch(`${CONFIG.archiveUrl}/api/events?limit=${CONFIG.archiveLimit}`, {
+        headers: { accept: "application/json" },
+      });
 
       if (!response.ok) {
-        throw new Error(`${collection}: HTTP ${response.status}`);
+        throw new Error(`HTTP ${response.status}`);
       }
 
       const data = await response.json();
+      const events = Array.isArray(data.events) ? data.events : [];
 
-      return (data.records ?? []).map((entry) => ({
-        collection,
-        record: entry.value,
-        rkey: entry.uri?.split("/").pop() ?? "",
-        timeMs: Date.parse(entry.value?.createdAt ?? entry.value?.publishedAt ?? "") || null,
-      }));
-    });
-
-    const results = await Promise.allSettled(requests);
-    const entries = results
-      .flatMap((result) => (result.status === "fulfilled" ? result.value : []))
-      .sort((a, b) => (b.timeMs ?? 0) - (a.timeMs ?? 0));
-
-    for (const entry of entries) {
-      renderRecord({
-        meta: describe(entry.collection),
-        operation: null,
-        record: entry.record,
-        rkey: entry.rkey,
-        timeMs: entry.timeMs,
-        source: "repo",
-      });
-    }
-
-    for (const result of results) {
-      if (result.status === "rejected") {
-        console.info("[at] preload skipped:", result.reason?.message ?? result.reason);
+      // The API returns newest first; appending keeps the newest at the top.
+      for (const entry of events) {
+        if (entry?.event) {
+          handleEvent(entry.event, "archive");
+        }
       }
+
+      if (data.counts) {
+        setCounts(data.counts);
+      }
+
+      const newest = events[0]?.event?.time_us;
+
+      if (Number.isFinite(data.cursor)) {
+        state.cursor = data.cursor;
+      } else if (Number.isFinite(newest)) {
+        state.cursor = newest;
+      }
+
+      return true;
+    } catch (error) {
+      console.info("[at] archive unavailable:", error?.message ?? error);
+      return false;
     }
   }
 
@@ -334,7 +327,7 @@
 
   function appendEvent({ meta, operation, timeMs, text, href, source }) {
     const item = document.createElement("li");
-    item.className = `event event--${meta.type}${source === "repo" ? " event--recent" : ""}`;
+    item.className = `event event--${meta.type}`;
 
     const time = document.createElement("time");
     time.className = "event__time";
@@ -381,10 +374,10 @@
 
     item.append(time, body);
 
-    if (source === "repo") {
-      dom.feed.append(item);
-    } else {
+    if (source === "live") {
       dom.feed.prepend(item);
+    } else {
+      dom.feed.append(item);
     }
 
     trimFeed();
@@ -428,14 +421,14 @@
     }
   }
 
-  function renderSystem(label, text, timeMs) {
+  function renderSystem(label, text, timeMs, source = "live") {
     appendEvent({
       meta: { type: "other", label },
       operation: null,
       timeMs,
       text,
       href: null,
-      source: "live",
+      source,
     });
   }
 
@@ -445,23 +438,65 @@
     }
   }
 
-  function count(meta) {
+  function count(collection) {
     state.counts.events += 1;
 
-    if (meta.type === "post") {
+    if (collection === "app.bsky.feed.post") {
       state.counts.posts += 1;
     }
 
-    if (meta.type === "document") {
+    if (collection === "site.standard.document") {
       state.counts.documents += 1;
     }
 
+    renderCounts();
+  }
+
+  function renderCounts() {
     dom.countEvents.textContent = state.counts.events;
     dom.countPosts.textContent = state.counts.posts;
     dom.countDocuments.textContent = state.counts.documents;
   }
 
-  function handleEvent(event) {
+  function setCounts(counts) {
+    state.counts.events = counts.events ?? 0;
+    state.counts.posts = counts.posts ?? 0;
+    state.counts.documents = counts.documents ?? 0;
+    renderCounts();
+  }
+
+  function eventKey(event) {
+    const commit = event.commit;
+
+    if (commit) {
+      return `${commit.collection}/${commit.rkey}/${commit.rev}`;
+    }
+
+    return `${event.kind}:${event.time_us}`;
+  }
+
+  function markSeen(event) {
+    const key = eventKey(event);
+
+    if (state.seen.has(key)) {
+      return false;
+    }
+
+    state.seen.add(key);
+    state.seenOrder.push(key);
+
+    if (state.seenOrder.length > 500) {
+      state.seen.delete(state.seenOrder.shift());
+    }
+
+    return true;
+  }
+
+  function handleEvent(event, source = "live") {
+    if (!markSeen(event)) {
+      return;
+    }
+
     if (Number.isFinite(event.time_us)) {
       state.cursor = event.time_us;
     }
@@ -472,9 +507,11 @@
       const { collection, operation, rkey, record } = event.commit;
       const meta = describe(collection);
 
-      renderRecord({ meta, operation, record, rkey, timeMs, source: "live" });
+      renderRecord({ meta, operation, record, rkey, timeMs, source });
 
-      count(meta);
+      if (source === "live") {
+        count(collection);
+      }
 
       return;
     }
@@ -482,7 +519,11 @@
     if (event.kind === "identity") {
       const handle = event.identity?.handle;
 
-      renderSystem("identity", handle ? `handle is now @${handle}` : "handle, keys, or PDS changed", timeMs);
+      renderSystem("identity", handle ? `handle is now @${handle}` : "handle, keys, or PDS changed", timeMs, source);
+
+      if (source === "live") {
+        count(null);
+      }
 
       return;
     }
@@ -490,44 +531,31 @@
     if (event.kind === "account") {
       const status = event.account?.status ?? "active";
 
-      renderSystem("account", status === "active" ? "account is active" : `account is ${status}`, timeMs);
+      renderSystem("account", status === "active" ? "account is active" : `account is ${status}`, timeMs, source);
+
+      if (source === "live") {
+        count(null);
+      }
     }
   }
 
-  function connect() {
-    clearTimeout(state.reconnectTimer);
-
-    if (!state.did) {
-      return;
+  function connectStream() {
+    if (state.stream) {
+      state.stream.close();
+      state.stream = null;
     }
 
-    const params = new URLSearchParams({ wantedDids: state.did });
+    const url = state.cursor ? `${CONFIG.streamUrl}?cursor=${state.cursor}` : CONFIG.streamUrl;
+    const stream = new EventSource(url);
+    state.stream = stream;
 
-    if (state.cursor) {
-      params.set("cursor", String(state.cursor));
-    }
+    setStatus("connecting", "connecting to the stream…");
 
-    const socket = new WebSocket(`${CONFIG.jetstreamUrl}?${params.toString()}`);
-    state.socket = socket;
-
-    setStatus("connecting", "connecting to the firehose…");
-
-    socket.addEventListener("open", () => {
-      if (state.socket !== socket) {
-        return;
-      }
-
-      state.reconnectDelay = 1_000;
-      state.reconnectAttempts = 0;
-
+    stream.addEventListener("open", () => {
       setStatus("live", "live · listening to the atmosphere");
     });
 
-    socket.addEventListener("message", (message) => {
-      if (state.socket !== socket || typeof message.data !== "string") {
-        return;
-      }
-
+    stream.addEventListener("message", (message) => {
       let event;
 
       try {
@@ -539,28 +567,9 @@
       handleEvent(event);
     });
 
-    socket.addEventListener("close", () => {
-      if (state.socket !== socket) {
-        return;
-      }
-
-      setStatus("offline", "connection lost · reconnecting…");
-
-      scheduleReconnect();
+    stream.addEventListener("error", () => {
+      setStatus("offline", "stream lost · reconnecting…");
     });
-  }
-
-  function scheduleReconnect() {
-    state.reconnectAttempts += 1;
-
-    if (state.reconnectAttempts > 2) {
-      state.cursor = null;
-    }
-
-    clearTimeout(state.reconnectTimer);
-
-    state.reconnectTimer = setTimeout(connect, state.reconnectDelay);
-    state.reconnectDelay = Math.min(state.reconnectDelay * 2, 30_000);
   }
 
   async function boot() {
@@ -571,16 +580,8 @@
 
     setStatus("connecting", `finding ${CONFIG.handle} in the atmosphere…`);
 
-    const oldSocket = state.socket;
-    state.socket = null;
-
-    oldSocket?.close();
-
-    clearTimeout(state.reconnectTimer);
-
     state.did = null;
     state.cursor = null;
-    state.reconnectAttempts = 0;
 
     try {
       state.did = await resolveHandle(CONFIG.handle);
@@ -596,8 +597,8 @@
     dom.did.title = state.did;
 
     loadProfile();
-    preload();
-    connect();
+    await loadArchive();
+    connectStream();
   }
 
   dom.avatar.addEventListener("error", () => {
