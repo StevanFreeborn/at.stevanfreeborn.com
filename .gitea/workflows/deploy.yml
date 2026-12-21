@@ -35,7 +35,7 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
       - name: Publish container image
-        run: dotnet publish src/At.Web/At.Web.csproj -c Release -p:PublishProfile=DefaultContainer -p:ContainerImageTags="${{ steps.version.outputs.version }};latest"
+        run: dotnet publish src/At.Web/At.Web.csproj -c Release -p:PublishProfile=DefaultContainer -p:ContainerImageTags="${{ steps.version.outputs.version }}%3Blatest"
       - name: Push image
         run: |
           docker push stevanfreeborn/at.stevanfreeborn.com:${{ steps.version.outputs.version }}
