@@ -236,8 +236,36 @@
         return record.displayName || record.description || "profile updated";
       case "follow":
         return record.subject ? `followed ${shortenDid(record.subject)}` : null;
+      case "like": {
+        const target = parseAtUri(record.subject?.uri);
+        return target ? `liked ${targetLabel(target.collection)}` : null;
+      }
+      case "repost": {
+        const target = parseAtUri(record.subject?.uri);
+        return target ? `reposted ${targetLabel(target.collection)}` : null;
+      }
       default:
         return null;
+    }
+  }
+
+  function parseAtUri(uri) {
+    if (typeof uri !== "string" || !uri.startsWith("at://")) {
+      return null;
+    }
+
+    const [repo, collection, rkey] = uri.slice("at://".length).split("/");
+    return repo && collection && rkey ? { repo, collection, rkey } : null;
+  }
+
+  function targetLabel(collection) {
+    switch (collection) {
+      case "app.bsky.feed.post":
+        return "a post";
+      case "app.bsky.feed.repost":
+        return "a repost";
+      default:
+        return "a record";
     }
   }
 
@@ -254,6 +282,24 @@
         const path = target.startsWith("/") ? target : `/${target}`;
         return `https://blog.stevanfreeborn.com${path}`;
       }
+    }
+
+    if (meta.type === "like" || meta.type === "repost") {
+      const target = parseAtUri(record?.subject?.uri);
+
+      if (target?.collection === "app.bsky.feed.post") {
+        return `https://bsky.app/profile/${encodeURIComponent(target.repo)}/post/${encodeURIComponent(target.rkey)}`;
+      }
+
+      return null;
+    }
+
+    if (meta.type === "follow" && record?.subject) {
+      return `https://bsky.app/profile/${encodeURIComponent(record.subject)}`;
+    }
+
+    if (meta.type === "profile") {
+      return `https://bsky.app/profile/${encodeURIComponent(state.handle)}`;
     }
 
     return null;
