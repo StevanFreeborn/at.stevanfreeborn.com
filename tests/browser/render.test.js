@@ -1,4 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { page } from "vitest/browser";
+import "../../src/At.Web/wwwroot/styles.css";
 
 let render;
 let feed;
@@ -13,17 +15,19 @@ const baseRecord = {
 
 beforeAll(async () => {
   document.body.innerHTML = `
-    <img id="avatar" />
-    <span id="stat-followers"></span>
-    <span id="stat-posts"></span>
-    <code id="did"></code>
-    <div id="status" data-state="connecting"><span id="status-text"></span></div>
-    <div id="error" hidden><p id="error-text"></p><button id="retry"></button></div>
-    <p id="empty"></p>
-    <ol id="feed"></ol>
-    <span id="count-events"></span>
-    <span id="count-posts"></span>
-    <span id="count-documents"></span>
+    <div class="page">
+      <img id="avatar" />
+      <span id="stat-followers"></span>
+      <span id="stat-posts"></span>
+      <code id="did"></code>
+      <div id="status" data-state="connecting"><span id="status-text"></span></div>
+      <div id="error" hidden><p id="error-text"></p><button id="retry"></button></div>
+      <p id="empty"></p>
+      <ol id="feed" class="feed"></ol>
+      <span id="count-events"></span>
+      <span id="count-posts"></span>
+      <span id="count-documents"></span>
+    </div>
   `;
 
   render = await import("../../src/At.Web/wwwroot/js/render.js");
@@ -98,5 +102,21 @@ describe("renderRecord", () => {
 
     expect(document.getElementById("count-events").textContent).toBe("1");
     expect(document.getElementById("count-posts").textContent).toBe("1");
+  });
+
+  it("keeps event metadata inline at phone width", async () => {
+    await page.viewport(390, 844);
+
+    render.renderRecord({
+      ...baseRecord,
+      rkey: "3klayout",
+      record: { text: "a post long enough to wrap over several lines on a phone" },
+    });
+
+    const time = feed.querySelector(".event__time");
+    const label = feed.querySelector(".event__label");
+
+    expect(time.getBoundingClientRect().right).toBeLessThanOrEqual(label.getBoundingClientRect().left);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
   });
 });

@@ -160,7 +160,7 @@ async function boot() {
   dom.did.textContent = "resolving…";
   dom.did.title = "";
 
-  setStatus("connecting", `finding ${CONFIG.handle} in the atmosphere…`);
+  setStatus("connecting", "finding…");
 
   state.did = null;
   state.cursor = null;

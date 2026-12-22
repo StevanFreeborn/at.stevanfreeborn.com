@@ -19,10 +19,10 @@ export function connectStream(onEvent) {
   const stream = new EventSource(url);
   state.stream = stream;
 
-  setStatus("connecting", "connecting to the stream…");
+  setStatus("connecting", "connecting…");
 
   stream.addEventListener("open", () => {
-    setStatus("live", "live · listening to the atmosphere");
+    setStatus("live", "live");
   });
 
   stream.addEventListener("message", (message) => {
@@ -38,6 +38,6 @@ export function connectStream(onEvent) {
   });
 
   stream.addEventListener("error", () => {
-    setStatus("offline", "stream lost · reconnecting…");
+    setStatus("offline", "reconnecting…");
   });
 }
