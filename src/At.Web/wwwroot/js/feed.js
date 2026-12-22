@@ -1,8 +1,20 @@
+import { parseAtUri } from "./atproto.js";
 import { APP_NAMES } from "./config.js";
 import { shortenDid } from "./format.js";
 import { state } from "./state.js";
-import { parseAtUri } from "./atproto.js";
 
+/**
+ * How an event should be labelled and styled in the feed.
+ * @typedef {Object} EventMeta
+ * @property {string} type Short name used for the row class.
+ * @property {string} label Human-readable label.
+ */
+
+/**
+ * Maps a record collection to its feed presentation.
+ * @param {string} collection The record NSID.
+ * @returns {EventMeta | null} `null` for collections we deliberately hide.
+ */
 export function describe(collection) {
   switch (collection) {
     case "app.bsky.feed.post":
@@ -47,6 +59,12 @@ export function describe(collection) {
   }
 }
 
+/**
+ * Extracts the most useful text from a record for its feed row.
+ * @param {object | null | undefined} record
+ * @param {EventMeta} meta
+ * @returns {string | null}
+ */
 export function summarize(record, meta) {
   if (!record) {
     return null;
@@ -90,6 +108,11 @@ export function summarize(record, meta) {
   }
 }
 
+/**
+ * Describes a record collection referenced by a like or repost.
+ * @param {string} collection
+ * @returns {string}
+ */
 export function targetLabel(collection) {
   switch (collection) {
     case "app.bsky.feed.post":
@@ -101,19 +124,41 @@ export function targetLabel(collection) {
   }
 }
 
+/**
+ * Derives the owning app's display name from a collection NSID.
+ * @param {string} collection
+ * @returns {string}
+ */
 export function appName(collection) {
   const namespace = collection.split(".").slice(0, 2).join(".");
   return APP_NAMES[namespace] ?? namespace;
 }
 
+/**
+ * Returns the value when it is an HTTP(S) URL.
+ * @param {unknown} value
+ * @returns {string | null}
+ */
 export function httpUrl(value) {
   return typeof value === "string" && /^https?:\/\//i.test(value) ? value : null;
 }
 
+/**
+ * Builds the public Tangled URL for a repository.
+ * @param {string} name
+ * @returns {string}
+ */
 export function tangledUrl(name) {
   return `https://tangled.org/@${state.handle}/${encodeURIComponent(name)}`;
 }
 
+/**
+ * Picks the best external link for a record.
+ * @param {object | null | undefined} record
+ * @param {string | undefined} rkey
+ * @param {EventMeta} meta
+ * @returns {string | null}
+ */
 export function linkFor(record, rkey, meta) {
   if (meta.type === "post" && rkey) {
     return `https://bsky.app/profile/${state.handle}/post/${rkey}`;
@@ -162,6 +207,11 @@ export function linkFor(record, rkey, meta) {
   return httpUrl(record?.url);
 }
 
+/**
+ * Builds the dedupe key for a stream event.
+ * @param {object} event A Jetstream event.
+ * @returns {string}
+ */
 export function eventKey(event) {
   const commit = event.commit;
 

@@ -1,3 +1,8 @@
+/**
+ * Entry point: resolves the identity, loads the archive, and wires the live
+ * stream and DOM listeners together.
+ */
+
 import { CONFIG, FALLBACK_AVATAR } from "./config.js";
 import { dom, hideError, setStatus, showError } from "./dom.js";
 import { state } from "./state.js";
@@ -8,6 +13,10 @@ import { fetchArchive } from "./archive.js";
 import { count, renderRecord, renderSystem, setCounts } from "./render.js";
 import { connectStream } from "./stream.js";
 
+/**
+ * Loads the public profile card: follower/post counts and avatar.
+ * @returns {Promise<void>}
+ */
 async function loadProfile() {
   try {
     const url = `${CONFIG.appViewUrl}/xrpc/app.bsky.actor.getProfile?actor=${encodeURIComponent(state.did)}`;
@@ -31,6 +40,11 @@ async function loadProfile() {
   }
 }
 
+/**
+ * Records an event's dedupe key, keeping a bounded history.
+ * @param {object} event A Jetstream event.
+ * @returns {boolean} `false` when the event was already seen.
+ */
 function markSeen(event) {
   const key = eventKey(event);
 
@@ -48,6 +62,12 @@ function markSeen(event) {
   return true;
 }
 
+/**
+ * Applies one archive or live event to the page.
+ * @param {object} event A Jetstream event.
+ * @param {"live" | "archive"} [source]
+ * @returns {void}
+ */
 function handleEvent(event, source = "live") {
   if (!markSeen(event)) {
     return;
@@ -97,6 +117,10 @@ function handleEvent(event, source = "live") {
   }
 }
 
+/**
+ * Loads the recent archive into the feed and advances the cursor.
+ * @returns {Promise<boolean>} Whether the archive was available.
+ */
 async function loadArchive() {
   const data = await fetchArchive();
 
@@ -126,6 +150,10 @@ async function loadArchive() {
   return true;
 }
 
+/**
+ * Resolves the configured handle and starts the archive and live stream.
+ * @returns {Promise<void>}
+ */
 async function boot() {
   hideError();
 

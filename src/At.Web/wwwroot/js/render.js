@@ -5,6 +5,19 @@ import { relativeTime, truncate } from "./format.js";
 import { blobUrl, resolveRepository, resolveSubjectHandle } from "./atproto.js";
 import { httpUrl, linkFor, summarize, tangledUrl } from "./feed.js";
 
+/** @typedef {import("./feed.js").EventMeta} EventMeta */
+
+/**
+ * Appends a row to the feed and updates the archive counters.
+ * @param {Object} options
+ * @param {EventMeta} options.meta
+ * @param {string | null | undefined} [options.operation]
+ * @param {number | null | undefined} [options.timeMs]
+ * @param {string | null | undefined} [options.text]
+ * @param {string | null | undefined} [options.href]
+ * @param {"live" | "archive" | "repo"} options.source Where the row came from; live rows go on top.
+ * @returns {HTMLLIElement} The created row.
+ */
 export function appendEvent({ meta, operation, timeMs, text, href, source }) {
   const item = document.createElement("li");
   item.className = `event event--${meta.type}`;
@@ -67,6 +80,18 @@ export function appendEvent({ meta, operation, timeMs, text, href, source }) {
   return item;
 }
 
+/**
+ * Renders one commit event, enriching it asynchronously where needed.
+ * @param {Object} options
+ * @param {string | undefined} options.did The repository the record belongs to.
+ * @param {EventMeta} options.meta
+ * @param {string | null | undefined} options.operation
+ * @param {object | null | undefined} options.record
+ * @param {string | undefined} options.rkey
+ * @param {number | null} options.timeMs
+ * @param {"live" | "archive" | "repo"} options.source
+ * @returns {void}
+ */
 export function renderRecord({ did, meta, operation, record, rkey, timeMs, source }) {
   const summary = summarize(record, meta);
   const href = operation === "delete" ? null : linkFor(record, rkey, meta);
@@ -134,6 +159,13 @@ export function renderRecord({ did, meta, operation, record, rkey, timeMs, sourc
   }
 }
 
+/**
+ * Renders images, video, or an external thumbnail from a post embed.
+ * @param {HTMLLIElement} item
+ * @param {object} embed
+ * @param {string | undefined} did
+ * @returns {void}
+ */
 function renderPostMedia(item, embed, did) {
   if (embed?.$type === "app.bsky.embed.recordWithMedia") {
     renderPostMedia(item, embed.media, did);
@@ -218,6 +250,14 @@ function renderPostMedia(item, embed, did) {
   }
 }
 
+/**
+ * Renders an identity or account notice.
+ * @param {string} label
+ * @param {string} text
+ * @param {number} timeMs
+ * @param {"live" | "archive"} [source]
+ * @returns {void}
+ */
 export function renderSystem(label, text, timeMs, source = "live") {
   appendEvent({
     meta: { type: "other", label },
@@ -229,12 +269,21 @@ export function renderSystem(label, text, timeMs, source = "live") {
   });
 }
 
+/**
+ * Drops the oldest rows once the feed exceeds its configured size.
+ * @returns {void}
+ */
 export function trimFeed() {
   while (dom.feed.children.length > CONFIG.maxEvents) {
     dom.feed.lastElementChild.remove();
   }
 }
 
+/**
+ * Increments the archive counters for a newly arrived event.
+ * @param {string | null} collection The record collection, or `null` for identity events.
+ * @returns {void}
+ */
 export function count(collection) {
   state.counts.events += 1;
 
@@ -249,12 +298,21 @@ export function count(collection) {
   renderCounts();
 }
 
+/**
+ * Paints the counters from the current state.
+ * @returns {void}
+ */
 export function renderCounts() {
   dom.countEvents.textContent = state.counts.events;
   dom.countPosts.textContent = state.counts.posts;
   dom.countDocuments.textContent = state.counts.documents;
 }
 
+/**
+ * Replaces the counters with totals from the archive.
+ * @param {{events?: number, posts?: number, documents?: number}} counts
+ * @returns {void}
+ */
 export function setCounts(counts) {
   state.counts.events = counts.events ?? 0;
   state.counts.posts = counts.posts ?? 0;

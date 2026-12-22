@@ -1,5 +1,18 @@
 import { CONFIG } from "./config.js";
 
+/**
+ * A parsed `at://` record URI.
+ * @typedef {Object} AtUri
+ * @property {string} repo The DID or handle of the repository.
+ * @property {string} collection The NSID of the record collection.
+ * @property {string} rkey The record key within the collection.
+ */
+
+/**
+ * Parses an `at://` URI into its parts.
+ * @param {unknown} uri
+ * @returns {AtUri | null} `null` when the value is not a complete record URI.
+ */
 export function parseAtUri(uri) {
   if (typeof uri !== "string" || !uri.startsWith("at://")) {
     return null;
@@ -9,8 +22,15 @@ export function parseAtUri(uri) {
   return repo && collection && rkey ? { repo, collection, rkey } : null;
 }
 
+/** @type {Map<string, Promise<string | null>>} */
 const handleCache = new Map();
 
+/**
+ * Resolves a DID to its current handle through the public AppView.
+ * Results are cached per DID for the lifetime of the page.
+ * @param {string} did
+ * @returns {Promise<string | null>}
+ */
 export async function resolveSubjectHandle(did) {
   if (!handleCache.has(did)) {
     handleCache.set(
@@ -36,8 +56,24 @@ export async function resolveSubjectHandle(did) {
   return handleCache.get(did);
 }
 
+/**
+ * Repository metadata resolved from a Tangled repo manifest.
+ * @typedef {Object} RepositoryInfo
+ * @property {string} name
+ * @property {string | null} description
+ */
+
+/** @type {Map<string, Promise<RepositoryInfo | null>>} */
 const repoCache = new Map();
 
+/**
+ * Resolves a Tangled repo DID to its manifest so we can show its name and
+ * description. The DID document points at the repo's PDS, which stores an
+ * `org.tangled.repo.manifest` record with the human-readable details.
+ * Results are cached per DID.
+ * @param {string} did
+ * @returns {Promise<RepositoryInfo | null>}
+ */
 export async function resolveRepository(did) {
   if (!repoCache.has(did)) {
     repoCache.set(
@@ -90,6 +126,12 @@ export async function resolveRepository(did) {
   return repoCache.get(did);
 }
 
+/**
+ * Resolves a handle to its DID through the public AppView.
+ * @param {string} handle
+ * @returns {Promise<string>}
+ * @throws {Error} When the handle cannot be resolved.
+ */
 export async function resolveHandle(handle) {
   const url = `${CONFIG.appViewUrl}/xrpc/com.atproto.identity.resolveHandle?handle=${encodeURIComponent(handle)}`;
   const response = await fetch(url, { headers: { accept: "application/json" } });
@@ -107,6 +149,12 @@ export async function resolveHandle(handle) {
   return data.did;
 }
 
+/**
+ * Builds the public PDS URL for a blob attached to a record.
+ * @param {string | undefined} did The repository that owns the blob.
+ * @param {unknown} blob A blob reference from a record (`{ ref: { $link } }`).
+ * @returns {string | null}
+ */
 export function blobUrl(did, blob) {
   const cid = blob?.ref?.$link;
 
