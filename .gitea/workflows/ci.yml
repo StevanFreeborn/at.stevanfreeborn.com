@@ -31,6 +31,12 @@ jobs:
         run: npm run format:check
       - name: Lint frontend
         run: npm run lint
+      - name: Test frontend
+        run: npm run test:web
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Test frontend in the browser
+        run: npm run test:browser
       - name: Verify backend formatting
         run: dotnet format --verify-no-changes
       - name: Build backend

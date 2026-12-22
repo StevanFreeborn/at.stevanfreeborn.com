@@ -2,17 +2,23 @@
   "name": "at.stevanfreeborn.com",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "description": "A live window into Stevan Freeborn's corner of the AT Protocol atmosphere.",
   "scripts": {
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test:web": "node --test tests/web/*.test.js",
+    "test:browser": "vitest run"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@vitest/browser-playwright": "^5.1.2",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "globals": "^17.15.0",
-    "prettier": "^3.10.3"
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "vitest": "^5.1.2"
   }
 }
