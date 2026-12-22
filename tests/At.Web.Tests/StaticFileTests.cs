@@ -23,7 +23,7 @@ internal sealed class StaticFileTests : ApiTestBase
   {
     var client = Factory.CreateClient();
 
-    var response = await client.GetAsync(new Uri("/app.js", UriKind.Relative));
+    var response = await client.GetAsync(new Uri("/js/main.js", UriKind.Relative));
     var maxAge = response.Headers.CacheControl?.MaxAge;
 
     await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
