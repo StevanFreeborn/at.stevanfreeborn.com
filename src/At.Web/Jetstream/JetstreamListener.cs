@@ -68,6 +68,8 @@ internal sealed partial class JetstreamListener(
       try
       {
         using var socket = new ClientWebSocket();
+        socket.Options.KeepAliveInterval = TimeSpan.FromSeconds(30);
+        socket.Options.KeepAliveTimeout = TimeSpan.FromSeconds(10);
         var url = BuildUrl(did, useCursor ? cursor : null);
 
         LogConnecting(logger, url);
@@ -78,6 +80,8 @@ internal sealed partial class JetstreamListener(
         backoff = InitialBackoff;
 
         await PumpAsync(socket, stoppingToken);
+
+        LogConnectionClosed(logger);
 
         cursorAttempts = 0;
       }
@@ -204,6 +208,9 @@ internal sealed partial class JetstreamListener(
 
   [LoggerMessage(Level = LogLevel.Warning, Message = "Jetstream connection failed.")]
   private static partial void LogConnectionFailed(ILogger logger, Exception exception);
+
+  [LoggerMessage(Level = LogLevel.Information, Message = "Jetstream connection closed.")]
+  private static partial void LogConnectionClosed(ILogger logger);
 
   [LoggerMessage(Level = LogLevel.Debug, Message = "Skipping malformed Jetstream event: {Error}")]
   private static partial void LogMalformedEvent(ILogger logger, string? error);
